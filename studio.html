@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sorry Studio 🎙️</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&family=Poppins:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#f1d4a0;--rose:#ff7aa8;--mu:#b9a8bd}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(60% 40% at 20% 0,#43133a,transparent 70%),radial-gradient(60% 40% at 90% 100%,#2b1456,transparent 70%),#09050f;color:#f7eff6;font-family:Poppins,sans-serif;display:flex;justify-content:center;padding:26px 16px}
+.card{width:100%;max-width:540px;padding:24px;border-radius:26px;background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.02));border:1px solid rgba(241,212,160,.25);backdrop-filter:blur(16px);height:max-content}
+h1{font-family:'Cormorant Garamond',serif;font-size:38px;background:linear-gradient(110deg,var(--gold),var(--rose));-webkit-background-clip:text;background-clip:text;color:transparent}
+p{color:var(--mu);font-size:13.5px;line-height:1.7;margin:6px 0 14px}
+label{display:block;font-size:11px;letter-spacing:.25em;text-transform:uppercase;color:var(--gold);margin:14px 0 6px}
+input,select{width:100%;padding:13px 15px;border-radius:14px;border:1px solid rgba(241,212,160,.3);background:rgba(0,0,0,.35);color:#fff;font:inherit;font-size:15px;outline:0}
+button{font:inherit;font-weight:500;border:0;border-radius:999px;padding:12px 20px;cursor:pointer;margin-top:12px}
+.y{background:linear-gradient(110deg,var(--gold),var(--rose));color:#2a0a1c}
+.g{background:rgba(255,255,255,.08);color:var(--gold);border:1px solid rgba(241,212,160,.35)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+hr{border:0;height:1px;background:rgba(241,212,160,.18);margin:20px 0 4px}
+#msg{font-size:12.5px;color:var(--mu);margin-top:10px;min-height:18px;line-height:1.6}
+#out{margin-top:14px;word-break:break-all;font-size:13px;color:var(--gold);padding:14px;border-radius:14px;background:rgba(0,0,0,.35);display:none}
+#tests div{font-size:13px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.ok{color:#8ff0b2}.bad{color:#ff8a9d}
+</style></head><body><div class="card">
+<h1>Sorry Studio 🎙️</h1>
+<p>Awaaz chuno, Odia preview suno, <b>Save</b> karo to wahi awaaz <b>permanent</b> ho jayegi. Models ek-ek karke test bhi kar sakte ho.</p>
+<label>Gemini awaaz</label><select id="v"></select>
+<label>Model</label><select id="m"></select>
+<div class="row"><button class="g" id="pv">▶ Odia preview suno</button></div>
+<label>Studio password (settings.py → STUDIO_PASSWORD)</label><input id="pw" type="password" placeholder="password">
+<div class="row"><button class="y" id="sv">💾 Permanent save</button><button class="g" id="ts">🧪 Saare models test karo</button></div>
+<div id="msg"></div><div id="tests"></div>
+<hr>
+<label>Uska naam</label><input id="n" placeholder="Priya">
+<label>Tumhara naam</label><input id="f" placeholder="Rahul">
+<div class="row"><button class="y" id="mk">Link banao 💌</button></div>
+<div id="out"></div>
+<div class="row" id="act" style="display:none"><button class="g" id="cp">Copy link</button><button class="g" id="sh">WhatsApp pe bhejo</button><button class="g" id="op">Khol ke dekho</button></div>
+</div>
+<script>
+const V=__VOICES__, M=__MODELS__, CUR=__CUR__, $=i=>document.getElementById(i);
+$('v').innerHTML=V.map(v=>`<option value="${v[0]}">${v[0]} · ${v[1]}</option>`).join(''); $('v').value=CUR.voice;
+$('m').innerHTML=['auto',...M].map(m=>`<option value="${m}">${m==='auto'?'auto (upar se neeche, fail ho to agla)':m}</option>`).join(''); $('m').value=CUR.model;
+$('pw').value=sessionStorage.getItem('sp')||'';
+const msg=t=>$('msg').textContent=t; let a=new Audio();
+$('pv').onclick=async()=>{ msg('Awaaz ban rahi hai (live Gemini)…'); try{ const r=await fetch('/api/tts?id=preview&voice='+encodeURIComponent($('v').value)+'&v='+Date.now()); if(!r.ok) throw (await r.json()).error; a.pause(); a=new Audio(URL.createObjectURL(await r.blob())); await a.play(); msg('▶ '+$('v').value+' · model: '+(r.headers.get('X-TTS-Model')||'?')); }catch(e){ msg('Awaaz nahi bani: '+e+'  (GEMINI_API_KEY set hai? /health dekho)'); } };
+async function post(u,b){ sessionStorage.setItem('sp',$('pw').value); const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,password:$('pw').value})}); return r.json(); }
+$('sv').onclick=async()=>{ const d=await post('/api/save',{voice:$('v').value,model:$('m').value}); try{ localStorage.setItem('sorry_voice',$('v').value); }catch(e){} msg(d.ok?('✅ Permanent save ho gaya ('+d.where+'): '+d.voice+' · '+d.model+'. Ab har link isi awaaz se bolega.'):('❌ '+d.error)); };
+$('ts').onclick=async()=>{ $('tests').innerHTML=''; for(const m of M){ const row=document.createElement('div'); row.textContent='⏳ '+m+' …'; $('tests').appendChild(row); const d=await post('/api/model-test',{model:m,voice:$('v').value}); row.innerHTML=d.ok?`<span class="ok">✅ ${m}</span> · ${d.ms} ms`:`<span class="bad">❌ ${m}</span> · ${d.error||''}`; } msg('Test khatam. Jo ✅ hain wahi chalenge; "auto" pehle ✅ model se bolega.'); };
+let link='';
+$('mk').onclick=()=>{ const q=new URLSearchParams(); if($('n').value.trim()) q.set('name',$('n').value.trim()); if($('f').value.trim()) q.set('from',$('f').value.trim()); link=location.origin+'/'+(q.toString()?'?'+q:''); $('out').style.display='block'; $('out').textContent=link; $('act').style.display='flex'; };
+$('cp').onclick=async()=>{ try{ await navigator.clipboard.writeText(link); $('cp').textContent='Copied ✓'; }catch(e){ prompt('Copy karo:',link); } };
+$('sh').onclick=()=>open('https://wa.me/?text='+encodeURIComponent('Tumhare liye kuch likha hai 💌 '+link));
+$('op').onclick=()=>open(link,'_blank');
+</script></body></html>
