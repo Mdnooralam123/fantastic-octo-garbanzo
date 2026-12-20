@@ -279,5 +279,13 @@ def model_test():
         return {"ok": False, "ms": int((time.time() - t0) * 1000), "error": str(e)[:160]}
 
 
+@app.errorhandler(404)
+def not_found(e):
+    # galat ya purana link khola to bhi sorry page dikhao (API ko chhodke)
+    if request.method == "GET" and not request.path.startswith("/api/"):
+        return home()
+    return {"error": "not found"}, 404
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
